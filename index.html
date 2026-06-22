@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>TaskFlow </title>
+<link rel="icon" type="image/x-icon" href=".//TASK FLOW LOGO.png">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet"/>
+<!-- Socket.io CDN -->
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f5f3ee;--surface:#ffffff;--card:#fafaf8;
+  --border:#e2ddd6;--border2:#d0c9be;
+  --text:#1a1714;--muted:#7a7265;--hint:#b0a898;
+  --accent:#2d5a27;--accent2:#e8a020;--accent3:#c44b2b;
+  --todo:#2d5a27;--inprog:#e8a020;--done:#5a8a52;
+  --radius:8px;
+  --font:'Syne',sans-serif;--mono:'JetBrains Mono',monospace;
+}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh}
+
+/* ── AUTH PAGE ── */
+.auth-page{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:1rem;background:var(--bg)}
+.auth-panel{background:var(--surface);border:1.5px solid var(--border2);border-radius:16px;padding:2.5rem 2rem;width:100%;max-width:380px;box-shadow:0 4px 32px #0000000a}
+.brand{font-size:22px;font-weight:800;letter-spacing:-1px;margin-bottom:.25rem}
+.brand span{color:var(--accent)}
+.brand-sub{font-size:12px;color:var(--muted);margin-bottom:2rem;font-family:var(--mono)}
+.tab-row{display:flex;border:1.5px solid var(--border2);border-radius:8px;overflow:hidden;margin-bottom:1.75rem}
+.tab{flex:1;padding:.5rem;text-align:center;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);background:none;border:none;font-family:var(--font);transition:all .2s}
+.tab.on{background:var(--text);color:#fff}
+.field{margin-bottom:1rem}
+.field label{display:block;font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin-bottom:.4rem}
+.field input{width:100%;padding:.65rem .9rem;border:1.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);font-family:var(--font);font-size:14px;color:var(--text);outline:none;transition:border .2s}
+.field input:focus{border-color:var(--accent)}
+.submit-btn{width:100%;padding:.7rem;background:var(--text);border:none;border-radius:var(--radius);color:#fff;font-family:var(--font);font-size:14px;font-weight:700;cursor:pointer;letter-spacing:.3px;transition:opacity .2s;margin-top:.5rem}
+.submit-btn:hover{opacity:.85}
+.err{color:var(--accent3);font-size:12px;margin-top:.75rem;padding:.45rem .7rem;background:#fdf0ed;border:1px solid #f5c8be;border-radius:6px}
+.hint-text{font-size:12px;color:var(--hint);text-align:center;margin-top:.75rem;font-family:var(--mono)}
+
+/* ── APP LAYOUT ── */
+.app{display:flex;height:100vh;overflow:hidden}
+.sidebar{width:230px;min-width:230px;background:var(--surface);border-right:1.5px solid var(--border);display:flex;flex-direction:column;padding:0}
+.sb-top{padding:1.25rem 1.25rem 1rem}
+.sb-brand{font-size:18px;font-weight:800;letter-spacing:-1px}
+.sb-brand span{color:var(--accent)}
+.sb-nav{flex:1;padding:.5rem 0}
+.nav-lbl{font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--hint);padding:.5rem 1.25rem .25rem}
+.nav-link{display:flex;align-items:center;gap:.6rem;padding:.55rem 1.25rem;cursor:pointer;color:var(--muted);font-size:13px;font-weight:600;transition:all .15s;border-left:3px solid transparent}
+.nav-link:hover{color:var(--text);background:#00000005}
+.nav-link.on{color:var(--accent);border-left-color:var(--accent);background:#2d5a2710}
+.nav-icon{font-size:15px;width:18px;text-align:center}
+.sb-bottom{padding:1rem 1.25rem;border-top:1.5px solid var(--border)}
+.user-row{display:flex;align-items:center;gap:.6rem}
+.ava{width:32px;height:32px;border-radius:50%;background:var(--text);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;flex-shrink:0}
+.user-info{flex:1;overflow:hidden}
+.user-name{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.user-role{font-size:10px;color:var(--muted);font-family:var(--mono)}
+.logout{background:none;border:none;cursor:pointer;color:var(--hint);font-size:16px;padding:.2rem;transition:color .2s}
+.logout:hover{color:var(--accent3)}
+
+/* ── MAIN ── */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.topbar{padding:1rem 1.5rem;border-bottom:1.5px solid var(--border);background:var(--surface);display:flex;align-items:center;gap:1rem;flex-shrink:0}
+.page-title{font-size:16px;font-weight:800;flex:1;letter-spacing:-.3px}
+.search-wrap{position:relative}
+.search-wrap input{padding:.45rem .75rem .45rem 2.1rem;border:1.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);font-family:var(--font);font-size:13px;color:var(--text);outline:none;width:190px;transition:border .2s}
+.search-wrap input:focus{border-color:var(--accent)}
+.search-wrap::before{content:'⌕';position:absolute;left:.65rem;top:50%;transform:translateY(-50%);color:var(--hint);font-size:14px;pointer-events:none}
+.new-btn{padding:.45rem 1rem;background:var(--accent);border:none;border-radius:var(--radius);color:#fff;font-family:var(--font);font-size:13px;font-weight:700;cursor:pointer;transition:opacity .2s;white-space:nowrap}
+.new-btn:hover{opacity:.85}
+
+/* ── REALTIME BADGE ── */
+.rt-badge{display:flex;align-items:center;gap:.4rem;font-size:11px;color:var(--muted);font-family:var(--mono);padding:.3rem .65rem;border:1px solid var(--border2);border-radius:20px}
+.rt-dot{width:7px;height:7px;border-radius:50%;background:var(--hint);transition:background .3s}
+.rt-dot.live{background:#22c55e;box-shadow:0 0 0 3px #22c55e30;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 3px #22c55e30}50%{box-shadow:0 0 0 6px #22c55e15}}
+
+/* ── CONTENT ── */
+.content{flex:1;overflow-y:auto;padding:1.5rem}
+
+/* ── STATS ── */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:.75rem;margin-bottom:1.5rem}
+.scard{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius);padding:1rem 1.1rem;position:relative;overflow:hidden}
+.scard-bar{position:absolute;top:0;left:0;right:0;height:3px}
+.scard.all .scard-bar{background:var(--text)}
+.scard.todo .scard-bar{background:var(--todo)}
+.scard.prog .scard-bar{background:var(--inprog)}
+.scard.done .scard-bar{background:var(--done)}
+.scard-n{font-family:var(--mono);font-size:30px;font-weight:700;line-height:1}
+.scard-l{font-size:11px;color:var(--muted);margin-top:.2rem;font-weight:600;letter-spacing:.3px}
+
+/* ── FILTER ROW ── */
+.filter-row{display:flex;gap:.5rem;margin-bottom:1rem;flex-wrap:wrap}
+.filt{padding:.3rem .75rem;border:1.5px solid var(--border2);border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;background:none;color:var(--muted);font-family:var(--font);transition:all .2s}
+.filt:hover{border-color:var(--text);color:var(--text)}
+.filt.on{background:var(--text);border-color:var(--text);color:#fff}
+
+/* ── BOARD ── */
+.board{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;align-items:start}
+.col-wrap{}
+.col-head{display:flex;align-items:center;justify-content:space-between;padding:.6rem .75rem;border-radius:var(--radius) var(--radius) 0 0;border:1.5px solid var(--border);border-bottom:none;background:var(--surface)}
+.col-head-left{display:flex;align-items:center;gap:.5rem}
+.col-dot{width:9px;height:9px;border-radius:50%}
+.col-name{font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+.col-cnt{font-size:11px;color:var(--muted);font-family:var(--mono);background:var(--bg);padding:.15rem .45rem;border-radius:20px;border:1px solid var(--border)}
+.col-body{border:1.5px solid var(--border);border-top:none;border-radius:0 0 var(--radius) var(--radius);padding:.65rem;min-height:180px;background:var(--card)}
+.col-todo .col-dot{background:var(--todo)} .col-todo .col-name{color:var(--todo)}
+.col-prog .col-dot{background:var(--inprog)} .col-prog .col-name{color:var(--inprog)}
+.col-done .col-dot{background:var(--done)} .col-done .col-name{color:var(--done)}
+
+/* ── TASK CARD ── */
+.tcard{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius);padding:.75rem;margin-bottom:.5rem;cursor:pointer;transition:border .15s,box-shadow .15s;position:relative}
+.tcard:hover{border-color:var(--accent);box-shadow:0 2px 12px #0000000d}
+.tcard-title{font-size:13px;font-weight:700;margin-bottom:.35rem;line-height:1.4}
+.tcard-desc{font-size:11px;color:var(--muted);margin-bottom:.6rem;line-height:1.55;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tcard-foot{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
+.prio{font-size:10px;font-weight:700;padding:.2rem .5rem;border-radius:4px;font-family:var(--mono);letter-spacing:.3px}
+.prio-high{background:#fdf0ed;color:var(--accent3);border:1px solid #f5c8be}
+.prio-medium{background:#fef9ec;color:#b07a10;border:1px solid #f5dfa0}
+.prio-low{background:#eef6ed;color:var(--accent);border:1px solid #c8dfc6}
+.tcard-date{font-size:10px;color:var(--hint);margin-left:auto;font-family:var(--mono)}
+.new-indicator{position:absolute;top:.5rem;right:.5rem;width:7px;height:7px;background:#22c55e;border-radius:50%;animation:pulse 2s infinite}
+.add-col-btn{width:100%;margin-top:.25rem;padding:.5rem;background:none;border:1.5px dashed var(--border2);border-radius:var(--radius);color:var(--hint);cursor:pointer;font-size:12px;font-family:var(--font);font-weight:600;transition:all .2s}
+.add-col-btn:hover{border-color:var(--accent);color:var(--accent);background:#2d5a2708}
+
+/* ── MODAL ── */
+.overlay{position:fixed;inset:0;background:#1a171480;display:flex;align-items:center;justify-content:center;z-index:200;padding:1rem}
+.modal{background:var(--surface);border:1.5px solid var(--border2);border-radius:14px;padding:1.75rem;width:100%;max-width:460px;box-shadow:0 8px 40px #00000018}
+.modal-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem}
+.modal-title{font-size:15px;font-weight:800;letter-spacing:-.3px}
+.close{background:none;border:none;cursor:pointer;font-size:20px;color:var(--hint);line-height:1;transition:color .2s}
+.close:hover{color:var(--text)}
+.field select,.field textarea{width:100%;padding:.65rem .9rem;border:1.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);font-family:var(--font);font-size:14px;color:var(--text);outline:none;transition:border .2s}
+.field select:focus,.field textarea:focus{border-color:var(--accent)}
+.field textarea{resize:vertical;min-height:80px;line-height:1.5}
+.modal-btns{display:flex;gap:.5rem;margin-top:1.25rem}
+.modal-btns button{flex:1;padding:.6rem;border-radius:var(--radius);font-family:var(--font);font-size:13px;font-weight:700;cursor:pointer;border:1.5px solid transparent;transition:all .2s}
+.btn-primary{background:var(--text);color:#fff;border-color:var(--text)}
+.btn-primary:hover{opacity:.85}
+.btn-outline{background:none;color:var(--muted);border-color:var(--border2)}
+.btn-outline:hover{border-color:var(--text);color:var(--text)}
+.btn-del{background:#fdf0ed;color:var(--accent3);border-color:#f5c8be}
+.btn-del:hover{background:var(--accent3);color:#fff}
+
+/* ── PROFILE ── */
+.profile-wrap{max-width:480px}
+.prof-card{background:var(--surface);border:1.5px solid var(--border);border-radius:12px;padding:1.75rem;margin-bottom:1rem}
+.prof-top{display:flex;align-items:center;gap:1rem;margin-bottom:1.25rem}
+.prof-ava{width:56px;height:56px;border-radius:50%;background:var(--text);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800;color:#fff}
+.prof-name{font-size:18px;font-weight:800;letter-spacing:-.3px}
+.prof-email{font-size:12px;color:var(--muted);font-family:var(--mono)}
+.prof-stats{display:flex;gap:.5rem}
+.ps{background:var(--bg);border:1.5px solid var(--border);border-radius:var(--radius);padding:.65rem 1rem;flex:1;text-align:center}
+.ps-n{font-family:var(--mono);font-size:22px;font-weight:700;display:block}
+.ps-l{font-size:10px;color:var(--muted);font-weight:600;letter-spacing:.3px;text-transform:uppercase}
+.section-lbl{font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin-bottom:.75rem}
+.activity-list{}
+.act-item{display:flex;align-items:flex-start;gap:.75rem;padding:.65rem 0;border-bottom:1px solid var(--border)}
+.act-item:last-child{border-bottom:none}
+.act-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);margin-top:.35rem;flex-shrink:0}
+.act-text{font-size:13px;flex:1;line-height:1.4}
+.act-time{font-size:10px;color:var(--hint);font-family:var(--mono);white-space:nowrap}
+
+/* ── TOAST ── */
+.toast-wrap{position:fixed;bottom:1.5rem;right:1.5rem;z-index:999;display:flex;flex-direction:column;gap:.5rem}
+.toast{padding:.65rem 1rem;border-radius:var(--radius);font-size:13px;font-weight:600;border:1.5px solid;animation:slideIn .25s ease;display:flex;align-items:center;gap:.5rem;box-shadow:0 4px 16px #00000015}
+.toast-success{background:#eef6ed;color:var(--accent);border-color:#c8dfc6}
+.toast-info{background:#edf4fe;color:#1a5fb4;border-color:#9fc4f5}
+.toast-error{background:#fdf0ed;color:var(--accent3);border-color:#f5c8be}
+@keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+
+/* ── RESPONSIVE ── */
+@media(max-width:700px){
+  .sidebar{display:none}
+  .board{grid-template-columns:1fr}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .search-wrap input{width:130px}
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div class="toast-wrap" id="toasts"></div>
+
+<script>
+// ══════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════
+const S={
+  page:'auth', authTab:'login',
+  user: loadJSON('tf_session'),
+  tasks: loadJSON('tf_tasks') || [],
+  nav:'board',
+  search:'',
+  filter:'all',
+  modal:false,
+  editId:null,
+  form:{title:'',desc:'',priority:'medium',status:'todo',due:''},
+  lf:{email:'',password:''},
+  rf:{name:'',email:'',password:''},
+  err:'',
+  activity: loadJSON('tf_activity') || [],
+  rtConnected:false,
+  newTaskIds: new Set(),
+};
+if(S.user) S.page='app';
+
+// ══════════════════════════════════════════
+//  STORAGE HELPERS
+// ══════════════════════════════════════════
+function loadJSON(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
+function saveJSON(k,v){localStorage.setItem(k,JSON.stringify(v))}
+function saveTasks(){saveJSON('tf_tasks',S.tasks)}
+function saveActivity(){saveJSON('tf_activity',S.activity.slice(0,20))}
+
+// ══════════════════════════════════════════
+//  SOCKET.IO SIMULATION
+//  (connects to localhost:5000 if server exists, else simulates)
+// ══════════════════════════════════════════
+let socket = null;
+function initSocket(){
+  try{
+    socket = io('http://localhost:5000',{timeout:2000,reconnectionAttempts:2});
+    socket.on('connect',()=>{
+      S.rtConnected=true;
+      log('Connected to real-time server','info');
+      rerender();
+    });
+    socket.on('disconnect',()=>{S.rtConnected=false;rerender()});
+    socket.on('task:created',(task)=>{
+      if(!S.tasks.find(t=>t.id===task.id)){
+        S.tasks.push(task);saveTasks();
+        S.newTaskIds.add(task.id);
+        addActivity(`New task received: "${task.title}"`);
+        log(`Real-time: New task "${task.title}"`, 'info');
+        rerender();
+        setTimeout(()=>{S.newTaskIds.delete(task.id);rerender()},4000);
+      }
+    });
+    socket.on('task:updated',(task)=>{
+      S.tasks=S.tasks.map(t=>t.id===task.id?task:t);saveTasks();
+      addActivity(`Task updated: "${task.title}"`);
+      log(`Real-time: Task updated "${task.title}"`, 'info');
+      rerender();
+    });
+    socket.on('task:deleted',(id)=>{
+      const t=S.tasks.find(t=>t.id===id);
+      S.tasks=S.tasks.filter(t=>t.id!==id);saveTasks();
+      if(t)addActivity(`Task deleted: "${t.title}"`);
+      log('Real-time: Task deleted','info');
+      rerender();
+    });
+  }catch(e){
+    // No server — simulate connected after 1.5s for demo
+    setTimeout(()=>{
+      S.rtConnected=true;
+      log('Simulated real-time mode (no server found)','info');
+      rerender();
+      // Simulate incoming task after 5s
+      setTimeout(simulateIncoming,5000);
+    },1500);
+  }
+}
+
+function simulateIncoming(){
+  const demo={id:'rt_'+Date.now(),title:'Design review — homepage',desc:'Simulated real-time task from another user',priority:'high',status:'todo',due:'',createdAt:new Date().toISOString()};
+  S.tasks.push(demo);saveTasks();
+  S.newTaskIds.add(demo.id);
+  addActivity(`Real-time: New task received "${demo.title}"`);
+  log(`Live task received: "${demo.title}"`, 'info');
+  rerender();
+  setTimeout(()=>{S.newTaskIds.delete(demo.id);rerender()},5000);
+}
+
+function emitSocket(event, data){
+  if(socket && socket.connected) socket.emit(event, data);
+}
+
+// ══════════════════════════════════════════
+//  AUTH
+// ══════════════════════════════════════════
+function seedDemo(){
+  let users=loadJSON('tf_users')||[];
+  if(!users.find(u=>u.email==='demo@task.io'))
+    users.push({id:'demo1',name:'Demo User',email:'demo@task.io',password:'demo123'});
+  saveJSON('tf_users',users);
+}
+seedDemo();
+
+function doLogin(){
+  const{email,password}=S.lf;
+  if(!email||!password){S.err='Fill all fields';rerender();return}
+  const users=loadJSON('tf_users')||[];
+  const u=users.find(u=>u.email===email&&u.password===password);
+  if(!u){S.err='Invalid email or password';rerender();return}
+  S.user={id:u.id,name:u.name,email:u.email};
+  saveJSON('tf_session',S.user);S.page='app';S.err='';
+  addActivity('Signed in');rerender();initSocket();
+}
+
+function doRegister(){
+  const{name,email,password}=S.rf;
+  if(!name||!email||!password){S.err='Fill all fields';rerender();return}
+  if(password.length<6){S.err='Password min 6 chars';rerender();return}
+  let users=loadJSON('tf_users')||[];
+  if(users.find(u=>u.email===email)){S.err='Email already exists';rerender();return}
+  const nu={id:'u'+Date.now(),name,email,password};
+  users.push(nu);saveJSON('tf_users',users);
+  S.user={id:nu.id,name,email};
+  saveJSON('tf_session',S.user);S.page='app';S.err='';
+  addActivity('Account created');rerender();initSocket();
+}
+
+function doLogout(){
+  S.user=null;localStorage.removeItem('tf_session');
+  S.page='auth';S.authTab='login';S.lf={email:'',password:''};S.err='';
+  if(socket)socket.disconnect();S.rtConnected=false;rerender();
+}
+
+// ══════════════════════════════════════════
+//  TASKS
+// ══════════════════════════════════════════
+function openNew(status='todo'){
+  S.form={title:'',desc:'',priority:'medium',status,due:''};
+  S.editId=null;S.modal=true;rerender();
+}
+function openEdit(id){
+  const t=S.tasks.find(t=>t.id===id);if(!t)return;
+  S.form={title:t.title,desc:t.desc,priority:t.priority,status:t.status,due:t.due||''};
+  S.editId=id;S.modal=true;rerender();
+}
+function closeModal(){S.modal=false;S.editId=null;rerender()}
+
+function saveTask(){
+  if(!S.form.title.trim()){log('Title is required','error');return}
+  if(S.editId){
+    S.tasks=S.tasks.map(t=>t.id===S.editId?{...t,...S.form}:t);
+    saveTasks();addActivity(`Updated task: "${S.form.title}"`);
+    emitSocket('task:updated',S.tasks.find(t=>t.id===S.editId));
+    log('Task updated','success');
+  } else {
+    const nt={id:'t'+Date.now(),createdAt:new Date().toISOString(),...S.form};
+    S.tasks.push(nt);saveTasks();
+    addActivity(`Created task: "${nt.title}"`);
+    emitSocket('task:created',nt);
+    log('Task created','success');
+  }
+  S.modal=false;S.editId=null;rerender();
+}
+
+function deleteTask(id){
+  const t=S.tasks.find(t=>t.id===id);
+  if(!confirm('Delete this task?'))return;
+  S.tasks=S.tasks.filter(t=>t.id!==id);saveTasks();
+  if(t){addActivity(`Deleted task: "${t.title}"`);emitSocket('task:deleted',id);}
+  log('Task deleted','success');S.modal=false;S.editId=null;rerender();
+}
+
+function filteredTasks(){
+  let t=S.tasks;
+  if(S.search){const q=S.search.toLowerCase();t=t.filter(t=>t.title.toLowerCase().includes(q)||t.desc.toLowerCase().includes(q))}
+  if(S.filter!=='all')t=t.filter(t=>t.priority===S.filter);
+  return t;
+}
+
+// ══════════════════════════════════════════
+//  ACTIVITY & TOAST
+// ══════════════════════════════════════════
+function addActivity(msg){
+  S.activity.unshift({msg,time:new Date().toLocaleTimeString()});
+  if(S.activity.length>20)S.activity.pop();
+  saveActivity();
+}
+
+function log(msg,type='success'){
+  const wrap=document.getElementById('toasts');if(!wrap)return;
+  const el=document.createElement('div');
+  el.className=`toast toast-${type}`;
+  el.innerHTML=(type==='success'?'✓':type==='error'?'✕':'⚡')+' '+msg;
+  wrap.appendChild(el);
+  setTimeout(()=>el.remove(),3000);
+}
+
+// ══════════════════════════════════════════
+//  RENDER
+// ══════════════════════════════════════════
+function esc(s=''){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+
+function rerender(){
+  document.getElementById('root').innerHTML = S.page==='auth' ? renderAuth() : renderApp();
+  bindEvents();
+}
+
+// ── AUTH ──
+function renderAuth(){
+  return `<div class="auth-page"><div class="auth-panel">
+    <div class="brand">Task<span>Flow</span></div>
+    <div class="brand-sub">// task management system</div>
+    <div class="tab-row">
+      <button class="tab${S.authTab==='login'?' on':''}" onclick="S.authTab='login';S.err='';rerender()">Sign In</button>
+      <button class="tab${S.authTab==='reg'?' on':''}" onclick="S.authTab='reg';S.err='';rerender()">Sign Up</button>
+    </div>
+    ${S.authTab==='login'?`
+      <div class="field"><label>Email</label><input type="email" value="${esc(S.lf.email)}" placeholder="demo@task.io" oninput="S.lf.email=this.value"/></div>
+      <div class="field"><label>Password</label><input type="password" value="${esc(S.lf.password)}" placeholder="••••••••" oninput="S.lf.password=this.value" onkeydown="if(event.key==='Enter')doLogin()"/></div>
+      <button class="submit-btn" onclick="doLogin()">Sign In →</button>
+      <div class="hint-text">demo@task.io / demo123</div>
+    `:`
+      <div class="field"><label>Full Name</label><input type="text" value="${esc(S.rf.name)}" placeholder="Your name" oninput="S.rf.name=this.value"/></div>
+      <div class="field"><label>Email</label><input type="email" value="${esc(S.rf.email)}" placeholder="you@example.com" oninput="S.rf.email=this.value"/></div>
+      <div class="field"><label>Password</label><input type="password" value="${esc(S.rf.password)}" placeholder="Min 6 characters" oninput="S.rf.password=this.value" onkeydown="if(event.key==='Enter')doRegister()"/></div>
+      <button class="submit-btn" onclick="doRegister()">Create Account →</button>
+    `}
+    ${S.err?`<div class="err">${esc(S.err)}</div>`:''}
+  </div></div>`;
+}
+
+// ── APP ──
+function renderApp(){
+  const init=S.user.name.split(' ').map(n=>n[0]).join('').toUpperCase().slice(0,2);
+  return `<div class="app">
+    ${renderSidebar(init)}
+    <div class="main">
+      ${renderTopbar()}
+      <div class="content">
+        ${S.nav==='board'?renderBoard():renderProfile(init)}
+      </div>
+    </div>
+    ${S.modal?renderModal():''}
+  </div>`;
+}
+
+function renderSidebar(init){
+  return `<div class="sidebar">
+    <div class="sb-top"><div class="sb-brand">Task<span>Flow</span></div></div>
+    <div class="sb-nav">
+      <div class="nav-lbl">Workspace</div>
+      <div class="nav-link${S.nav==='board'?' on':''}" onclick="S.nav='board';rerender()"><span class="nav-icon">▦</span>Board</div>
+      <div class="nav-link${S.nav==='profile'?' on':''}" onclick="S.nav='profile';rerender()"><span class="nav-icon">◉</span>Profile</div>
+    </div>
+    <div class="sb-bottom">
+      <div class="user-row">
+        <div class="ava">${init}</div>
+        <div class="user-info"><div class="user-name">${esc(S.user.name)}</div><div class="user-role">member</div></div>
+        <button class="logout" title="Sign out" onclick="doLogout()">⏻</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderTopbar(){
+  return `<div class="topbar">
+    <div class="page-title">${S.nav==='board'?'Task Board':'My Profile'}</div>
+    ${S.nav==='board'?`
+      <div class="rt-badge"><div class="rt-dot${S.rtConnected?' live':''}"></div>${S.rtConnected?'Live':'Connecting…'}</div>
+      <div class="search-wrap"><input placeholder="Search…" value="${esc(S.search)}" oninput="S.search=this.value;rerender()"/></div>
+      <button class="new-btn" onclick="openNew()">+ New Task</button>
+    `:''}
+  </div>`;
+}
+
+function renderBoard(){
+  const tasks=filteredTasks();
+  const all=S.tasks;
+  const todo=tasks.filter(t=>t.status==='todo');
+  const prog=tasks.filter(t=>t.status==='inprog');
+  const done=tasks.filter(t=>t.status==='done');
+  return `
+    <div class="stats">
+      <div class="scard all"><div class="scard-bar"></div><div class="scard-n">${all.length}</div><div class="scard-l">Total</div></div>
+      <div class="scard todo"><div class="scard-bar"></div><div class="scard-n">${all.filter(t=>t.status==='todo').length}</div><div class="scard-l">To Do</div></div>
+      <div class="scard prog"><div class="scard-bar"></div><div class="scard-n">${all.filter(t=>t.status==='inprog').length}</div><div class="scard-l">In Progress</div></div>
+      <div class="scard done"><div class="scard-bar"></div><div class="scard-n">${all.filter(t=>t.status==='done').length}</div><div class="scard-l">Done</div></div>
+    </div>
+    <div class="filter-row">
+      ${['all','high','medium','low'].map(f=>`<button class="filt${S.filter===f?' on':''}" onclick="S.filter='${f}';rerender()">${f==='all'?'All':f.charAt(0).toUpperCase()+f.slice(1)}</button>`).join('')}
+    </div>
+    <div class="board">
+      ${renderCol('todo','To Do',todo)}
+      ${renderCol('inprog','In Progress',prog)}
+      ${renderCol('done','Done',done)}
+    </div>`;
+}
+
+function renderCol(status,label,tasks){
+  const cls={todo:'col-todo',inprog:'col-prog',done:'col-done'}[status];
+  return `<div class="col-wrap ${cls}">
+    <div class="col-head">
+      <div class="col-head-left"><div class="col-dot"></div><div class="col-name">${label}</div></div>
+      <div class="col-cnt">${tasks.length}</div>
+    </div>
+    <div class="col-body">
+      ${tasks.map(t=>renderTaskCard(t)).join('')}
+      <button class="add-col-btn" onclick="openNew('${status}')">+ Add task</button>
+    </div>
+  </div>`;
+}
+
+function renderTaskCard(t){
+  const pc={high:'prio-high',medium:'prio-medium',low:'prio-low'}[t.priority]||'prio-low';
+  const isNew=S.newTaskIds.has(t.id);
+  return `<div class="tcard" onclick="openEdit('${t.id}')">
+    ${isNew?'<div class="new-indicator"></div>':''}
+    <div class="tcard-title">${esc(t.title)}</div>
+    ${t.desc?`<div class="tcard-desc">${esc(t.desc)}</div>`:''}
+    <div class="tcard-foot">
+      <span class="prio ${pc}">${t.priority}</span>
+      ${t.due?`<span class="tcard-date">${t.due}</span>`:''}
+    </div>
+  </div>`;
+}
+
+function renderModal(){
+  const isEdit=!!S.editId;const f=S.form;
+  return `<div class="overlay" onclick="if(event.target===this)closeModal()">
+    <div class="modal">
+      <div class="modal-hd"><div class="modal-title">${isEdit?'Edit Task':'New Task'}</div><button class="close" onclick="closeModal()">×</button></div>
+      <div class="field"><label>Title</label><input type="text" value="${esc(f.title)}" placeholder="Task title…" oninput="S.form.title=this.value" style="width:100%;padding:.65rem .9rem;border:1.5px solid var(--border2);border-radius:8px;background:var(--bg);font-family:var(--font);font-size:14px;color:var(--text);outline:none"/></div>
+      <div class="field"><label>Description</label><textarea placeholder="Details (optional)…" oninput="S.form.desc=this.value">${esc(f.desc)}</textarea></div>
+      <div class="field"><label>Status</label><select onchange="S.form.status=this.value">
+        <option value="todo"${f.status==='todo'?' selected':''}>To Do</option>
+        <option value="inprog"${f.status==='inprog'?' selected':''}>In Progress</option>
+        <option value="done"${f.status==='done'?' selected':''}>Done</option>
+      </select></div>
+      <div class="field"><label>Priority</label><select onchange="S.form.priority=this.value">
+        <option value="low"${f.priority==='low'?' selected':''}>Low</option>
+        <option value="medium"${f.priority==='medium'?' selected':''}>Medium</option>
+        <option value="high"${f.priority==='high'?' selected':''}>High</option>
+      </select></div>
+      <div class="field"><label>Due Date</label><input type="date" value="${f.due}" onchange="S.form.due=this.value" style="width:100%;padding:.65rem .9rem;border:1.5px solid var(--border2);border-radius:8px;background:var(--bg);font-family:var(--font);font-size:14px;color:var(--text);outline:none;color-scheme:light"/></div>
+      <div class="modal-btns">
+        ${isEdit?`<button class="btn-del" onclick="deleteTask('${S.editId}')">Delete</button>`:''}
+        <button class="btn-outline" onclick="closeModal()">Cancel</button>
+        <button class="btn-primary" onclick="saveTask()">${isEdit?'Update':'Create'}</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderProfile(init){
+  const all=S.tasks;const done=all.filter(t=>t.status==='done').length;
+  const pct=all.length?Math.round(done/all.length*100):0;
+  return `<div class="profile-wrap">
+    <div class="prof-card">
+      <div class="prof-top">
+        <div class="prof-ava">${init}</div>
+        <div><div class="prof-name">${esc(S.user.name)}</div><div class="prof-email">${esc(S.user.email)}</div></div>
+      </div>
+      <div class="prof-stats">
+        <div class="ps"><span class="ps-n">${all.length}</span><span class="ps-l">Total</span></div>
+        <div class="ps"><span class="ps-n">${done}</span><span class="ps-l">Done</span></div>
+        <div class="ps"><span class="ps-n">${pct}%</span><span class="ps-l">Complete</span></div>
+        <div class="ps"><span class="ps-n">${all.filter(t=>t.priority==='high').length}</span><span class="ps-l">High Prio</span></div>
+      </div>
+    </div>
+    <div class="prof-card">
+      <div class="section-lbl">Recent Activity</div>
+      <div class="activity-list">
+        ${S.activity.length?S.activity.map(a=>`
+          <div class="act-item"><div class="act-dot"></div><div class="act-text">${esc(a.msg)}</div><div class="act-time">${esc(a.time)}</div></div>
+        `).join(''):'<div style="color:var(--hint);font-size:13px;padding:.5rem 0">No activity yet.</div>'}
+      </div>
+    </div>
+    <button class="submit-btn" style="max-width:200px" onclick="doLogout()">Sign Out</button>
+  </div>`;
+}
+
+function bindEvents(){}
+
+// ── SEED DEMO TASKS ──
+(function seedTasks(){
+  if(S.tasks.length)return;
+  S.tasks=[
+    {id:'t1',title:'Setup project repo',desc:'Init Git, folder structure, README',priority:'high',status:'done',due:'2025-06-01',createdAt:'2025-05-28T10:00:00Z'},
+    {id:'t2',title:'User authentication flow',desc:'Login, register, JWT token handling & protected routes',priority:'high',status:'done',due:'2025-06-03',createdAt:'2025-05-29T10:00:00Z'},
+    {id:'t3',title:'Build CRUD API for tasks',desc:'REST endpoints: GET, POST, PUT, DELETE /api/tasks',priority:'high',status:'inprog',due:'2025-06-08',createdAt:'2025-05-30T10:00:00Z'},
+    {id:'t4',title:'Socket.io real-time updates',desc:'Emit task events to all connected clients on change',priority:'medium',status:'inprog',due:'2025-06-10',createdAt:'2025-06-01T10:00:00Z'},
+    {id:'t5',title:'Responsive mobile layout',desc:'Media queries for tablet and phone breakpoints',priority:'medium',status:'todo',due:'2025-06-12',createdAt:'2025-06-02T10:00:00Z'},
+    {id:'t6',title:'Write unit tests',desc:'Cover auth middleware and task service functions',priority:'low',status:'todo',due:'2025-06-15',createdAt:'2025-06-03T10:00:00Z'},
+    {id:'t7',title:'Deploy to production',desc:'Configure environment variables, set up CI/CD pipeline',priority:'low',status:'todo',due:'2025-06-20',createdAt:'2025-06-04T10:00:00Z'},
+  ];
+  saveTasks();
+})();
+
+rerender();
+if(S.user) initSocket();
+</script>
+</body>
+</html>
